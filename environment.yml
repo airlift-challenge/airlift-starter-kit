@@ -1,3 +1,7 @@
+# HISTORICAL: the conda environment of the 2022-2023 competition submission (see README.md,
+# "Historical competition submission"). It pins Python 3.9 and installs the simulator from the
+# upstream Git main branch, which is older than the simulator this kit now needs.
+# For local development use environment-local.yml or the venv instructions in README.md.
 name: airlift-solution
 channels:
   - conda-forge
