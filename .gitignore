@@ -137,3 +137,10 @@ replay_buffers/*
 
 scenarios/
 *.csv
+
+# Starter kit outputs
+results/
+
+# Benchmark output written by the README example
+benchmark-*.json
+benchmark-*.md
