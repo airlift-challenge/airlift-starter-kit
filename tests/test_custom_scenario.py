@@ -128,3 +128,12 @@ def test_cli_json_to_stdout_is_clean(tmp_path):
 def test_cli_require_complete_fails_on_step_limit(tmp_path):
     proc = run_script("run_custom_scenario.py", "--max-steps", 5, "--require-complete", cwd=tmp_path)
     assert proc.returncode == rcs.EXIT_INCOMPLETE
+
+
+def test_cli_missing_output_directory_has_actionable_error(tmp_path):
+    out = tmp_path / "missing" / "result.json"
+    proc = run_script("run_custom_scenario.py", "--max-steps", 0, "--output", out, cwd=tmp_path)
+    assert proc.returncode == 1
+    assert "Cannot write result" in proc.stderr
+    assert "Traceback" not in proc.stderr
+    assert not out.exists()

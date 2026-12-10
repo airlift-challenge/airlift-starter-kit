@@ -1,5 +1,21 @@
 # Starter kit validation
 
+## Independent review
+
+Codex reviewed the implementation through `82ac551` against simulator `772109f`.
+Independent Windows/Python 3.12 validation: all 34 starter-kit tests passed.
+The reviewer then added a regression for missing JSON output directories and a
+readable CLI error in place of a traceback; all 12 custom-scenario tests passed.
+The release example now uses an exact hypothetical version pin, and scenario
+generation documentation distinguishes the historical policy-ranking filter from
+undefined normalization (equal reference scores only).
+
+The installed PettingZoo 1.18.1 metadata independently confirms
+`Requires-Python: >=3.7, <3.11`. The pip workaround below is required on newer
+interpreters; it does not change upstream compatibility metadata. The clean-install
+results below were obtained by the implementation agent, not repeated by the reviewer.
+The known limitations at the end of this document remain open.
+
 What was run to check this version of the starter kit, on which versions, and what was not covered.
 
 ## Versions

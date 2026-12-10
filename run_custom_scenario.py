@@ -152,6 +152,8 @@ def write_json(result, output, overwrite):
             f.write(text + "\n")
     except FileExistsError:
         raise click.UsageError("{} already exists; choose another path or pass --overwrite".format(output))
+    except OSError as exc:
+        raise click.ClickException("Cannot write result to {}: {}".format(output, exc)) from exc
 
 
 @click.command(context_settings={"help_option_names": ["-h", "--help"]})

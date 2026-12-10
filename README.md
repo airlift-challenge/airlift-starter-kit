@@ -57,7 +57,7 @@ python check_setup.py
 
 ### When a release is published
 
-Once the reviewed simulator is released, replace the local install with a version pin, for example `python -m pip install "airlift-challenge>=1.1.0"`. The kit only checks for version 1.1.0.dev2 or newer and the APIs it uses, so no code change is needed. Until then, avoid `pip install git+https://github.com/airlift-challenge/airlift`: it installs the older upstream `main` and replaces the reviewed simulator in that environment.
+Once the reviewed simulator is released, replace the local install with a version pin, for example `python -m pip install "airlift-challenge==1.1.0"` if that exact release is published and validated. The kit only checks for version 1.1.0.dev2 or newer and the APIs it uses, so no code change is needed. Until then, avoid `pip install git+https://github.com/airlift-challenge/airlift`: it installs the older upstream `main` and replaces the reviewed simulator in that environment.
 
 ## Quickstart
 

@@ -10,7 +10,8 @@ records their scores and the environment seed in ``metadata.csv``. The folder
 evaluator needs those reference scores to compute normalised scores.
 
 As in the competition, a scenario in which ``RandomAgent`` scores as well as
-``ShortestPath`` is dropped (its normalised score would be undefined), so a folder
+``ShortestPath`` is dropped by the historical competition filter (only equal
+reference scores make normalisation undefined), so a folder
 can contain fewer scenarios than requested. That selection depends on policy
 results; keep it in mind before comparing policies on such a folder.
 
