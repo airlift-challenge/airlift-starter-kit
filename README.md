@@ -8,7 +8,7 @@ Solutions can incorporate machine learning, optimization, path planning heuristi
 
 The kit gives you a solution class to edit (`solution/mysolution.py`), a script that runs it on a scenario defined in Python, a script that generates scenario files, and a local evaluator.
 
-> **Which simulator?** This version of the kit targets the reviewed Airlift simulator **1.1.0.dev3** (branch `improve/research-toolkit`; the exact commit is recorded in [docs/VALIDATION.md](docs/VALIDATION.md)). The planner scripts also accept 1.1.0.dev2; the reinforcement-learning example needs 1.1.0.dev3. That revision is not published on PyPI or GitHub yet, so you install it from a local checkout (below). The upstream Git `main` branch still has simulator 1.0, which this kit refuses with an explanation. The original competition submission files are kept and described under [Historical competition submission](#historical-competition-submission).
+> **Which simulator?** This version of the kit targets the reviewed Airlift simulator **1.1.0.dev3** (branch `improve/research-toolkit`). The planner scripts also accept 1.1.0.dev2; the reinforcement-learning example needs 1.1.0.dev3. That revision is not published on PyPI or GitHub yet, so you install it from a local checkout (below). The upstream Git `main` branch still has simulator 1.0, which this kit refuses with an explanation. The original competition submission files are kept and described under [Historical competition submission](#historical-competition-submission).
 
 ## Setup
 
@@ -36,7 +36,7 @@ python -m pip install -r requirements-dev.txt
 python check_setup.py
 ```
 
-**Note on Python 3.11-3.13 with pip.** The simulator pins PettingZoo 1.18.1, whose package metadata declares `Requires-Python <3.11`. pip therefore refuses to install the simulator on Python 3.11 or newer ("No matching distribution found for pettingzoo==1.18.1") unless PettingZoo is installed first with `--ignore-requires-python`, as above. This kit's tests pass that way on Python 3.13, and the simulator's validation record (`docs/VALIDATION.md` in the simulator) reports its own suite passing with PettingZoo 1.18.1 on 3.10-3.13. [uv](https://docs.astral.sh/uv/) does not apply such upper bounds, so `uv venv` followed by `uv pip install ../airlift -r requirements-dev.txt` works on 3.10-3.13 without the extra step.
+**Note on Python 3.11-3.13 with pip.** The simulator pins PettingZoo 1.18.1, whose package metadata declares `Requires-Python <3.11`. pip therefore refuses to install the simulator on Python 3.11 or newer ("No matching distribution found for pettingzoo==1.18.1") unless PettingZoo is installed first with `--ignore-requires-python`, as above. This kit's tests pass that way on Python 3.13, and local simulator tests have also passed with PettingZoo 1.18.1 on 3.10-3.13. [uv](https://docs.astral.sh/uv/) does not apply such upper bounds, so `uv venv` followed by `uv pip install ../airlift -r requirements-dev.txt` works on 3.10-3.13 without the extra step.
 
 `check_setup.py` prints the Python and simulator versions and confirms that the simulator has the APIs the kit uses. Every script runs the same check first, so a missing or old simulator stops with instructions instead of a confusing error.
 
@@ -176,7 +176,7 @@ python evaluate_rl.py --model results/rl/ppo-0/model.zip --reference  # 5 fixed 
 
 **Action masks.** The adapter provides `action_masks()`: which values of each action component are legal now (for example, a plane that is flying can only keep its orders, and only items at its airport can be loaded). Plain `PPO` ignores masks: it samples illegal values, the adapter drops those parts (no penalty; counted in `info["invalid_action_parts"]`), and a lot of exploration is wasted. `--algo maskable_ppo` uses sb3-contrib's `MaskablePPO`, which samples only legal values. Masks are per component, so a joint choice can still exceed a plane's weight limit or collide with another plane's claim; the adapter resolves those in slot and plane order.
 
-**What to expect.** The default run is a smoke-scale example of real training (gradient updates on collected experience), not a good policy. In the recorded runs (docs/VALIDATION.md), 2,048 and even 50,000 steps of PPO and MaskablePPO on `tiny` delivered no cargo on the evaluation seeds, while DeadlineAware delivered all of it. Rewards are penalties only (delivering ends future penalties but earns nothing), so learning to load, fly and unload is a hard exploration problem; reward shaping, longer training, other architectures or event-driven decisions are research choices this example does not make. Judge a policy by the native score and cargo outcome on separate seeds, not by its training return.
+**What to expect.** The default run is a smoke-scale example of real training (gradient updates on collected experience), not a good policy. In local trials, 2,048 and even 50,000 steps of PPO and MaskablePPO on `tiny` delivered no cargo on the evaluation seeds, while DeadlineAware delivered all of it. Rewards are penalties only (delivering ends future penalties but earns nothing), so learning to load, fly and unload is a hard exploration problem; reward shaping, longer training, other architectures or event-driven decisions are research choices this example does not make. Judge a policy by the native score and cargo outcome on separate seeds, not by its training return.
 
 ## Compare the reference policies
 
@@ -197,7 +197,7 @@ python -m pytest tests
 
 The RL example's tests (`tests/test_rl_example.py`) are skipped unless the optional RL packages are installed; with them they train PPO and MaskablePPO for 1,024 steps each, save, reload and evaluate on two seeds (about 45 seconds).
 
-The tests check that importing the kit has no side effects, that the setup check rejects old or incomplete simulators, that the default custom episode completes with `MySolution` and is repeatable apart from timing, that `MySolution` only sends valid actions, that the CLIs handle bad paths and existing outputs, and that a generated scenario folder and one of its files evaluate consistently. [docs/VALIDATION.md](docs/VALIDATION.md) records what was run, on which versions, and what is not covered.
+The tests check that importing the kit has no side effects, that the setup check rejects old or incomplete simulators, that the default custom episode completes with `MySolution` and is repeatable apart from timing, that `MySolution` only sends valid actions, that the CLIs handle bad paths and existing outputs, and that a generated scenario folder and one of its files evaluate consistently.
 
 There is no CI workflow: CI would need to install the reviewed simulator, which is only available as a local checkout. Add one that installs a published release once it exists.
 
