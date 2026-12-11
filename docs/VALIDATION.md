@@ -1,5 +1,19 @@
 # Starter kit validation
 
+## RL follow-up review
+
+The RL example at `5c05cd3` was independently tested with Python 3.10 and its
+optional learning dependencies, using the current simulator source through
+`PYTHONPATH`. All 43 starter-kit tests passed, including actual short PPO and
+MaskablePPO training, saving, loading and evaluation, plus two output-safety tests.
+This run validates source integration, not a newly built wheel or policy quality.
+
+Review fixed `train_rl.py --overwrite`: it formerly recursively removed the chosen
+directory. It now replaces only `model.zip`, `training.json` and `monitor.csv`, and
+refuses directories containing unrelated files, subdirectories or links. Regression
+tests verify refusal leaves all existing contents unchanged. Choose a separate new
+directory for each training run.
+
 ## Independent review
 
 Codex reviewed the implementation through `82ac551` against simulator `772109f`.

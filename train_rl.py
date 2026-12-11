@@ -13,7 +13,6 @@ parameters moved), but the default budget is tiny: expect a policy that is not g
 separate seeds with ``evaluate_rl.py``; do not tune against the simulator's held-out benchmark seeds.
 """
 import os
-import shutil
 import sys
 import time
 
@@ -22,6 +21,25 @@ import click
 import rl_example
 
 MAX_TIMESTEPS = 5_000_000
+
+
+def prepare_output_dir(output_dir, overwrite=False):
+    """Reserve an output directory; replacement may touch only known training files."""
+    from pathlib import Path
+    path = Path(output_dir)
+    if path.exists():
+        if not overwrite:
+            raise click.UsageError("{} already exists; choose a new --output-dir or pass --overwrite".format(path))
+        if path.is_symlink() or not path.is_dir():
+            raise click.UsageError("--output-dir must be a real directory")
+        allowed = {"model.zip", "training.json", "monitor.csv"}
+        entries = list(path.iterdir())
+        if any(p.name not in allowed or p.is_symlink() or not p.is_file() for p in entries):
+            raise click.UsageError("Refusing to overwrite a directory containing unrelated files or links; choose a new --output-dir")
+        for entry in entries:
+            entry.unlink()
+    else:
+        path.mkdir(parents=True)
 
 
 def _parameters(model):
@@ -88,7 +106,8 @@ def train(scenario, algo, timesteps, seed, output_dir, n_steps=512, batch_size=1
                    "simulator's random stream.")
 @click.option("--output-dir", type=click.Path(file_okay=False), required=True,
               help="New directory for model.zip, training.json and monitor.csv.")
-@click.option("--overwrite", is_flag=True, default=False, help="Replace an existing --output-dir.")
+@click.option("--overwrite", is_flag=True, default=False,
+              help="Replace training artifacts only; refuses directories containing unrelated files or links.")
 @click.option("--n-steps", type=click.IntRange(min=2), default=512, show_default=True,
               help="Steps collected per PPO update.")
 @click.option("--batch-size", type=click.IntRange(min=2), default=128, show_default=True)
@@ -106,11 +125,7 @@ def main(scenario, algo, timesteps, seed, output_dir, overwrite, n_steps, batch_
                                    "'Reinforcement learning'.".format(exc))
     if seed in rl_example.DEFAULT_EVAL_SEEDS:
         click.echo("Warning: --seed {} is one of evaluate_rl.py's default evaluation seeds.".format(seed), err=True)
-    if os.path.exists(output_dir):
-        if not overwrite:
-            raise click.UsageError("{} already exists; choose a new --output-dir or pass --overwrite".format(output_dir))
-        shutil.rmtree(output_dir)
-    os.makedirs(output_dir)
+    prepare_output_dir(output_dir, overwrite)
     options = {"max_cargo_slots": max_cargo_slots} if max_cargo_slots else {}
     record = train(scenario, algo, timesteps, seed, output_dir, n_steps=n_steps, batch_size=batch_size,
                    learning_rate=learning_rate, adapter_options=options)
