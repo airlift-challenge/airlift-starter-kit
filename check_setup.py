@@ -15,8 +15,9 @@ import re
 import sys
 
 MINIMUM_VERSION = "1.1.0.dev2"
-TESTED_VERSION = "1.1.0.dev3"
-TESTED_REVISION = "the 1.1.0.dev3 commit on branch improve/research-toolkit (see docs/VALIDATION.md)"
+TESTED_VERSION = "1.1.0.dev4"
+TESTED_REVISION = ("the 1.1.0.dev4 commit on branch improve/research-toolkit; 1.1.0.dev4 fixes delivered "
+                   "cargo being loaded again, which changes RandomAgent results and random_score values")
 
 # Modules and attributes the kit relies on that older simulators do not have.
 REQUIRED_API = (
