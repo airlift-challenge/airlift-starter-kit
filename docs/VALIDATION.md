@@ -16,6 +16,37 @@ interpreters; it does not change upstream compatibility metadata. The clean-inst
 results below were obtained by the implementation agent, not repeated by the reviewer.
 The known limitations at the end of this document remain open.
 
+## RL example (simulator 1.1.0.dev3)
+
+Added after the review above: `rl_example.py`, `train_rl.py`, `evaluate_rl.py`, `requirements-rl.txt`,
+`tests/test_rl_example.py`, an optional-RL report in `check_setup.py` (`--require-rl` makes it
+mandatory), and the README section "Reinforcement learning". Simulator: `airlift-challenge`
+1.1.0.dev3, branch `improve/research-toolkit`, commit `3df1d70` (validation record `82edab1`,
+`docs/RL-VALIDATION.md` in the simulator). Windows 11, CPU only. Implementation-agent evidence; not
+yet reviewed.
+
+| Environment | How it was installed | Result |
+|---|---|---|
+| Fresh `python -m venv`, Python 3.10.20, **plain pip** | `pip install --upgrade pip`; `pip install "<simulator>[rl,remote]" fakeredis pytest`; `pip install -r requirements-rl.txt -r requirements-dev.txt` (gymnasium 1.4.0, torch 2.14.1 CPU, stable-baselines3 2.9.2, sb3-contrib 2.9.2, numpy 2.2.6); `pip check` clean | `check_setup.py --require-rl` OK; `run_custom_scenario.py` printed the README line; `python -m pytest tests`: 41 passed (including PPO and MaskablePPO training, save, reload and evaluation) |
+| Fresh `uv venv`, Python 3.12, simulator without extras | `uv pip install <simulator> -r requirements-dev.txt` | `check_setup.py` lists the five missing optional packages and exits 0; `--require-rl` exits 1; 37 passed, 1 skipped (the RL example); README line reproduced |
+| Simulator development venv, Python 3.12.13 (gymnasium, no Stable-Baselines3) | existing | 37 passed, 1 skipped |
+| Fresh venv, Python 3.11.15, plain pip | `pip install --dry-run "<simulator>[rl]"` | refused: `No matching distribution found for pettingzoo==1.18.1` (unchanged simulator packaging issue) |
+
+Training smoke in the 3.10 environment, `train_rl.py --timesteps 2048 --seed 0`, then
+`evaluate_rl.py --reference` on seeds 900001-900005: PPO 160 gradient steps (parameter change 2.65,
+3.7 s), MaskablePPO 160 (2.62, 5.2 s); both policies delivered 0 of 15 items (every episode
+truncated at 300 steps), DeadlineAware 15 of 15. 50,000-step runs of both algorithms (3,920 gradient
+steps each) also delivered nothing on those seeds. The example demonstrates real training, saving and
+evaluation; it does not produce a useful policy at these budgets, and none is claimed. An existing
+`--output-dir` was refused without `--overwrite`.
+
+Found and fixed during this validation: `pytest.importorskip("airlift.rl")` does not skip on the plain
+`ImportError` that `airlift.rl` raises without Gymnasium (pytest 8+ skips only on
+`ModuleNotFoundError`); the test now checks `gymnasium` first.
+
+Not verified for the RL example: Linux and macOS (including the CUDA-sized default PyTorch wheel on
+Linux), Python 3.11-3.13, conda, GPUs, and training budgets beyond 50,000 steps.
+
 What was run to check this version of the starter kit, on which versions, and what was not covered.
 
 ## Versions

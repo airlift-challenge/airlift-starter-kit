@@ -15,8 +15,8 @@ import re
 import sys
 
 MINIMUM_VERSION = "1.1.0.dev2"
-TESTED_VERSION = "1.1.0.dev2"
-TESTED_REVISION = "772109f (branch improve/research-toolkit)"
+TESTED_VERSION = "1.1.0.dev3"
+TESTED_REVISION = "the 1.1.0.dev3 commit on branch improve/research-toolkit (see docs/VALIDATION.md)"
 
 # Modules and attributes the kit relies on that older simulators do not have.
 REQUIRED_API = (
@@ -36,6 +36,18 @@ _INSTALL_HINT = (
 
 _PRE_RELEASE_ORDER = {"dev": 0, "a": 1, "b": 2, "rc": 3, None: 4}
 _VERSION_RE = re.compile(r"^(\d+)\.(\d+)(?:\.(\d+))?(?:\.?(dev|a|b|rc)(\d+))?")
+
+
+# Optional reinforcement-learning path (train_rl.py, evaluate_rl.py). Missing pieces are reported, never
+# required, unless --require-rl is given. (module, distribution, what needs it, install hint)
+RL_MINIMUM_VERSION = "1.1.0.dev3"
+OPTIONAL_RL_PACKAGES = (
+    ("gymnasium", "gymnasium", "the simulator's Gymnasium adapter", 'python -m pip install "../airlift[rl]"'),
+    ("airlift.rl", None, "the Gymnasium adapter (simulator 1.1.0.dev3 or newer)", 'python -m pip install "../airlift[rl]"'),
+    ("stable_baselines3", "stable-baselines3", "train_rl.py --algo ppo", "python -m pip install -r requirements-rl.txt"),
+    ("torch", "torch", "Stable-Baselines3", "python -m pip install -r requirements-rl.txt"),
+    ("sb3_contrib", "sb3-contrib", "train_rl.py --algo maskable_ppo", "python -m pip install -r requirements-rl.txt"),
+)
 
 
 class SimulatorSetupError(ImportError):
@@ -94,7 +106,30 @@ def require_simulator(minimum=MINIMUM_VERSION):
     return airlift
 
 
-def main():
+def check_optional_rl():
+    """Return ``[(module, ok, detail)]`` for the optional RL packages. Never raises; imports nothing else."""
+    from importlib import metadata
+    results = []
+    for module_name, dist, needed_by, hint in OPTIONAL_RL_PACKAGES:
+        try:
+            importlib.import_module(module_name)
+        except Exception as exc:  # ImportError, or a broken install
+            results.append((module_name, False, "missing ({}); needed by {}. Install: {}".format(
+                type(exc).__name__, needed_by, hint)))
+            continue
+        version = None
+        if dist is not None:
+            try:
+                version = metadata.version(dist)
+            except metadata.PackageNotFoundError:
+                pass
+        results.append((module_name, True, version or "available"))
+    return results
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    require_rl = "--require-rl" in argv
     try:
         airlift = require_simulator()
     except SimulatorSetupError as exc:
@@ -105,6 +140,18 @@ def main():
     if airlift.__version__ != TESTED_VERSION:
         print("Note: the kit was tested with simulator {} ({}).".format(TESTED_VERSION, TESTED_REVISION))
     print("OK: the simulator provides everything this starter kit uses.")
+
+    rl = check_optional_rl()
+    print("Optional reinforcement-learning path (train_rl.py, evaluate_rl.py):")
+    for module_name, ok, detail in rl:
+        print("  {:<18} {}".format(module_name, detail))
+    if all(ok for _, ok, _ in rl):
+        print("OK: the optional RL path is available.")
+    elif require_rl:
+        print("Setup problem: --require-rl was given but the optional RL path is incomplete.", file=sys.stderr)
+        return 1
+    else:
+        print("The optional RL path is not fully installed; everything else works without it.")
     return 0
 
 

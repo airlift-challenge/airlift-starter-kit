@@ -8,7 +8,8 @@ import pytest
 import check_setup
 from conftest import ROOT, run_script
 
-MODULES = ["check_setup", "run_custom_scenario", "eval_solution", "make_scenarios", "solution.mysolution"]
+MODULES = ["check_setup", "run_custom_scenario", "eval_solution", "make_scenarios", "solution.mysolution",
+           "rl_example", "train_rl", "evaluate_rl"]
 
 
 def _kit_files():
@@ -58,3 +59,22 @@ def test_require_simulator_explains_a_missing_simulator(monkeypatch):
     monkeypatch.setitem(sys.modules, "airlift", None)  # makes "import airlift" raise ImportError
     with pytest.raises(check_setup.SimulatorSetupError, match="not installed"):
         check_setup.require_simulator()
+
+
+def test_optional_rl_packages_are_reported_but_not_required(monkeypatch, capsys):
+    monkeypatch.setattr(check_setup, "OPTIONAL_RL_PACKAGES",
+                        (("no_such_rl_module", None, "a test", "pip install nothing"),))
+    assert check_setup.main([]) == 0
+    out = capsys.readouterr().out
+    assert "no_such_rl_module" in out and "missing" in out and "everything else works" in out
+    assert check_setup.main(["--require-rl"]) == 1
+
+
+def test_importing_the_rl_example_does_not_import_the_rl_packages(tmp_path):
+    code = ("import sys; sys.path.insert(0, {!r}); import rl_example, train_rl, evaluate_rl; "
+            "print(sorted(m for m in ('gymnasium', 'stable_baselines3', 'torch', 'sb3_contrib') if m in sys.modules))"
+            ).format(str(ROOT))
+    proc = subprocess.run([sys.executable, "-c", code], cwd=str(tmp_path), capture_output=True, text=True,
+                          timeout=120)
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.strip() == "[]"
