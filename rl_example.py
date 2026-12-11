@@ -34,30 +34,40 @@ ALGORITHMS = ("ppo", "maskable_ppo")
 DEFAULT_EVAL_SEEDS = tuple(range(900_001, 900_006))
 
 
-def _tiny_world():
-    """One plane, five airports, three static cargo items, no disruptions, at most 300 steps."""
+def _tiny_world(planes=1, airports=5, cargo=3, soft=4, hard=8):
+    """Static cargo, no disruptions, at most 300 steps. The defaults are ``tiny``."""
     return AirliftWorldGenerator(
         plane_types=[PlaneType(id=0, max_range=1.0, speed=0.05, max_weight=3)],
-        airport_generator=RandomAirportGenerator(max_airports=5, mapgen=PlainMapGenerator(), processing_time=2),
+        airport_generator=RandomAirportGenerator(max_airports=airports, mapgen=PlainMapGenerator(), processing_time=2),
         route_generator=RouteByDistanceGenerator(route_ratio=2),
-        cargo_generator=StaticCargoGenerator(3, soft_deadline_multiplier=4, hard_deadline_multiplier=8,
+        cargo_generator=StaticCargoGenerator(cargo, soft_deadline_multiplier=soft, hard_deadline_multiplier=hard,
                                              max_stagger_steps=20, max_weight=2),
-        airplane_generator=AirplaneGenerator(1),
+        airplane_generator=AirplaneGenerator(planes),
         max_cycles=300,
     )
 
 
+# Small scenarios defined here (the others come from run_custom_scenario.py).
+TINY_SCENARIOS = {
+    # One plane, five airports, three cargo items; hard deadlines usually fall after step 300.
+    "tiny": dict(),
+    # A modest variation: two planes that share the cargo, six airports, five items and tighter deadlines,
+    # so missed deliveries and two planes choosing the same item can happen.
+    "tiny_2p": dict(planes=2, airports=6, cargo=5, soft=3, hard=6),
+}
+
+
 def make_airlift_env(scenario):
-    """A new, un-reset ``AirliftEnv``. ``tiny`` is defined here; the others come from run_custom_scenario.py."""
-    if scenario == "tiny":
-        return AirliftEnv(world_generator=_tiny_world())
+    """A new, un-reset ``AirliftEnv`` for ``scenario`` (see :func:`scenario_names`)."""
+    if scenario in TINY_SCENARIOS:
+        return AirliftEnv(world_generator=_tiny_world(**TINY_SCENARIOS[scenario]))
     from run_custom_scenario import make_env
     return make_env(scenario)
 
 
 def scenario_names():
     from run_custom_scenario import SCENARIOS
-    return ("tiny",) + tuple(sorted(SCENARIOS))
+    return tuple(TINY_SCENARIOS) + tuple(sorted(SCENARIOS))
 
 
 def make_gym_env(scenario, adapter_options=None):
@@ -91,31 +101,86 @@ def episode_outcome(env):
     delivered = sum(1 for c in env.cargo if env.cargo_delivered(c))
     missed = sum(1 for c in env.cargo if env.cargo_missed(c))
     metrics = env.metrics
+    late = sum(1 for c in env.cargo if env.cargo_delivered(c) and c.delivery_time > c.soft_deadline)
     return {"cargo_total": len(env.cargo), "delivered": delivered, "missed": missed,
             "pending": len(env.cargo) - delivered - missed,
-            "delivered_late": sum(1 for c in env.cargo if env.cargo_delivered(c)
-                                  and c.delivery_time > c.soft_deadline),
+            "delivered_late": late, "delivered_on_time": delivered - late,
             "score": metrics.score, "total_cost": metrics.total_cost}
 
 
-def run_policy_episode(model, gym_env, seed, masked):
-    """Run one episode with ``model.predict(deterministic=True)``; return its summary."""
+def run_policy_episode(model, gym_env, seed, masked, sampling_seed=None):
+    """Run one episode with ``model.predict``; return its summary.
+
+    Actions are the most likely value of each component (``deterministic=True``) unless ``sampling_seed`` is given:
+    then they are sampled from the policy, with PyTorch's generator seeded with ``sampling_seed`` and the scenario
+    seed so that the episode is repeatable. A factored policy's per-component most likely values need not be a
+    likely joint action (for example "keep" can be the most likely value at every decision even when the policy
+    issues orders often), so both are worth reporting.
+
+    ``gym_env`` is the adapter, possibly wrapped (e.g. by ``rl_methods.PotentialShaping``). ``return`` is always the
+    adapter's raw reward; ``shaped_return`` is added when the wrapper reports shaping rewards."""
+    adapter = gym_env.unwrapped
+    deterministic = sampling_seed is None
+    if not deterministic:
+        import torch
+        torch.manual_seed(sampling_seed * 1_000_003 + seed)
     obs, info = gym_env.reset(seed=seed)
-    total_reward, steps, invalid = 0.0, 0, 0
+    total_reward, shaped, steps, invalid = 0.0, 0.0, 0, 0
+    has_shaping = False
     while True:
         if masked:
-            action, _ = model.predict(obs, deterministic=True, action_masks=gym_env.action_masks())
+            action, _ = model.predict(obs, deterministic=deterministic, action_masks=adapter.action_masks())
         else:
-            action, _ = model.predict(obs, deterministic=True)
+            action, _ = model.predict(obs, deterministic=deterministic)
         obs, reward, terminated, truncated, info = gym_env.step(action)
-        total_reward += reward
+        total_reward += info.get("raw_reward", reward)
+        if "shaping_reward" in info:
+            has_shaping = True
+            shaped += info["raw_reward"] + info["shaping_reward"]
         steps += 1
         invalid += sum(info["invalid_action_parts"].values())
         if terminated or truncated:
             break
     summary = {"seed": seed, "return": total_reward, "steps": steps, "end_reason": info["end_reason"],
-               "invalid_action_parts": invalid}
-    summary.update(episode_outcome(gym_env.airlift_env))
+               "invalid_action_parts": invalid, "actions": "most likely" if deterministic else
+               "sampled (sampling seed {})".format(sampling_seed)}
+    if has_shaping:
+        summary["shaped_return"] = shaped
+    summary.update(episode_outcome(adapter.airlift_env))
+    return summary
+
+
+BASELINES = ("random", "shortest_path", "deadline_aware")
+
+
+def make_baseline(name):
+    from airlift.solutions.baselines import RandomAgent, ShortestPath
+    from airlift.solutions.deadline_aware import DeadlineAware
+    classes = {"random": RandomAgent, "shortest_path": ShortestPath, "deadline_aware": DeadlineAware}
+    if name not in classes:
+        raise ValueError("Unknown baseline {!r}; choose from {}".format(name, ", ".join(BASELINES)))
+    return classes[name]()
+
+
+def run_baseline_episode(scenario, name, seed, solution_seed=0):
+    """One episode of a built-in planner through the native interface (the loop of ``airlift.runner.run_episode``),
+    also summing the adapter's reward (shared cargo penalty once plus every plane's movement cost) as ``return``."""
+    env = make_airlift_env(scenario)
+    solution = make_baseline(name)
+    obs = env.reset(seed=seed)
+    solution.reset(obs, env.observation_spaces, env.action_spaces, solution_seed)
+    total, steps, infos = 0.0, 0, None
+    while True:
+        actions = solution.policies(env.observe(), env.dones, infos=infos)
+        _, _, dones, infos = env.step(actions)
+        components = env.reward_components
+        total -= components["cargo_penalty"] + sum(components["movement_penalty"].values())
+        steps += 1
+        if all(dones.values()):
+            break
+    summary = {"seed": seed, "policy": name, "return": total, "steps": steps, "end_reason": env.episode_end_reason()}
+    summary.update(episode_outcome(env))
+    env.close()
     return summary
 
 
