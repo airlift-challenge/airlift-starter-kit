@@ -1,0 +1,13 @@
+# Conda environment for local development with the reviewed simulator (see README.md, "Setup").
+# It installs Python and the test tools only. Install the simulator afterwards from your
+# local checkout (the PettingZoo step is explained in README.md):
+#   python -m pip install --ignore-requires-python "pettingzoo==1.18.1"
+#   python -m pip install ../airlift
+# (This is not the competition submission environment; that is environment.yml.)
+name: airlift-starter-kit
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - pytest>=7.1

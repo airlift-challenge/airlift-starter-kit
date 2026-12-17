@@ -1,0 +1,11 @@
+# Optional: the reinforcement-learning example (train_rl.py, evaluate_rl.py). Not needed for
+# MySolution, run_custom_scenario.py or the evaluators. Install the simulator with its "rl" extra
+# first (see README.md, "Reinforcement learning"):
+#     python -m pip install "../airlift[rl]"
+#     python -m pip install -r requirements-rl.txt
+# Stable-Baselines3 installs PyTorch. On Linux, PyPI's default PyTorch wheel includes CUDA (several GB);
+# for CPU-only training install the CPU build first:
+#     python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+stable-baselines3>=2.3,<3
+# MaskablePPO (train_rl.py --algo maskable_ppo), which uses the adapter's action masks.
+sb3-contrib>=2.3,<3

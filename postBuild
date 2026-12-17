@@ -1,1 +1,3 @@
+# HISTORICAL: build step of the 2022-2023 competition submission image (see README.md).
+# Not used for local development.
 pip install -e ./airlift
