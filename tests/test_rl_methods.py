@@ -212,6 +212,40 @@ def test_configuration_defaults_are_the_original_example():
         resolve_config("bc-masked-ppo", algo="ppo")
 
 
+def test_standalone_shaping_uses_terminal_time_limits():
+    from train_rl import resolve_config
+    assert resolve_config(shaping="cargo-progress")["time_limit_as_terminal"]
+    with pytest.raises(ValueError, match="bootstrapping"):
+        resolve_config("masked-ppo-shaped", time_limit_as_terminal=False)
+    assert not resolve_config(shaping="none", time_limit_as_terminal=False)["time_limit_as_terminal"]
+
+
+def test_training_uses_declared_seed_range_from_first_episode(tmp_path, monkeypatch):
+    _sb3()
+    import torch
+    from train_rl import train, TRAIN_SEED_BASE, SEED_STRIDE
+    seeds = []
+    original = rl_methods.SeededResets.reset
+
+    def record_reset(self, **kwargs):
+        result = original(self, **kwargs)
+        seeds.append(self.last_seed)
+        return result
+
+    monkeypatch.setattr(rl_methods.SeededResets, "reset", record_reset)
+    threads = torch.get_num_threads()
+    try:
+        torch.set_num_threads(1)
+        record = train("tiny", None, 320, 2, str(tmp_path), preset="masked-ppo",
+                       n_steps=32, batch_size=16, n_epochs=1)
+    finally:
+        torch.set_num_threads(threads)
+    base = TRAIN_SEED_BASE + 2 * SEED_STRIDE
+    assert len(seeds) >= 2
+    assert seeds == list(range(base, base + len(seeds)))
+    assert record["training_reset_seeds"] == "{} + episode index".format(base)
+
+
 # ---------------------------------------------------------------------------------------------- with SB3
 
 def _sb3():

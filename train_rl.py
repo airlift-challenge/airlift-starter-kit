@@ -85,6 +85,11 @@ def resolve_config(preset=None, **overrides):
             config[key] = value
     if config["teacher"] is not None and config["algo"] != "maskable_ppo":
         raise ValueError("behaviour cloning (--teacher) needs --algo maskable_ppo")
+    if config["shaping"] != "none":
+        if overrides.get("time_limit_as_terminal") is False:
+            raise ValueError("reward shaping requires --time-limit-as-terminal; bootstrapping at the "
+                             "time limit is incompatible with this finite-horizon potential")
+        config["time_limit_as_terminal"] = True
     return config
 
 
@@ -133,6 +138,10 @@ def train(scenario, algo, timesteps, seed, output_dir, n_steps=None, batch_size=
     model = algo_class("MultiInputPolicy", env, seed=seed, n_steps=config["n_steps"], batch_size=config["batch_size"],
                        learning_rate=config["learning_rate"], n_epochs=config["n_epochs"], gamma=config["gamma"],
                        ent_coef=config["ent_coef"], device="cpu", verbose=0, **kwargs)
+    if train_base is not None:
+        # SB3 queues seed=seed for its first reset. Override only that environment
+        # seed, retaining the network's seed and the wrapper's episode counter.
+        model.get_env().seed(train_base)
     record = {"scenario": scenario, "algo": algo, "seed": seed, "preset": preset, "config": config,
               "timesteps_requested": timesteps, "adapter_options": dict(adapter_options or {}),
               "observation_version": OBSERVATION_VERSION,

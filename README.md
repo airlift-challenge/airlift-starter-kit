@@ -198,9 +198,18 @@ Preset | What the learner gets
 
 Each setting can also be given on its own (`--gamma`, `--ent-coef`, `--shaping cargo-progress`, `--shaping-weight`, `--time-limit-as-terminal`, `--teacher deadline_aware`, `--demo-episodes`, `--bc-epochs`, `--bc-aux-weight`); explicit options override the preset, and without a preset or these options training is the original example. `--scenario tiny_2p` is a modest variation of `tiny` (two planes, six airports, five items, tighter deadlines). A model only runs on the scenario and adapter options it was trained with; `evaluate_rl.py` refuses others.
 
+Shaping automatically enables terminal treatment of the time limit. Combining shaping with
+`--bootstrap-at-time-limit` is rejected because this potential is zeroed at the episode boundary.
+
 **Evaluating.** `evaluate_rl.py` reports, per episode, the native score, delivered / on time / missed / pending cargo, the raw adapter return (and the shaped return for shaped training) and invalid action parts. `--baselines` runs the built-in planners on the same seeds. By default each action component takes its most likely value; `--sample N` samples actions from the policy instead (repeatable for the same `N`). Report both: a factored policy can issue orders often when sampled while "keep" is the most likely value at every single decision, in which case its deterministic version never moves. Use evaluation seeds disjoint from the training ranges above and from the simulator benchmark's held-out seeds, and fix them before comparing.
 
 **What the presets did in local trials** (100,000 PPO steps, three training seeds, `tiny` and `tiny_2p`; CPU, 6-14 minutes per run): none matched `DeadlineAware` or `ShortestPath`, which deliver every item. `masked-ppo` behaved like the original example. `masked-ppo-shaped` delivered clearly more cargo than `masked-ppo` on `tiny` when actions were sampled (still improving when training stopped), not on `tiny_2p`, and its deterministic version barely moved. `bc-masked-ppo` delivered most cargo in both modes, but almost all of that came from imitation: PPO fine-tuning did not improve on `model_bc.zip` and sometimes made the deterministic policy worse. Treat these as starting points for experiments, not as solutions.
+
+Those trials predate a correction to SB3's first environment reset: their first training
+episode used the network seed (`s`), followed by `10,000,000 + 100,000*s + i` for
+episodes `i >= 1`. New runs use the declared range from episode zero. The old
+checkpoints and results remain historical evidence; the full experiment has not
+been repeated with this correction.
 
 ## Compare the reference policies
 
